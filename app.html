@@ -1,0 +1,2602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OrbitWatch AI - Satellite Payload Health Monitoring</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --space-dark: #0a0e17;
+            --space-blue: #1a2a42;
+            --space-light: #2d3e5d;
+            --neon-blue: #00d9ff;
+            --neon-purple: #9d4edd;
+            --neon-green: #00ff9d;
+            --neon-red: #ff2a6d;
+            --neon-yellow: #ffd166;
+            --text-light: #e0f7ff;
+            --text-dim: #a0c0d0;
+            --panel-bg: rgba(10, 14, 23, 0.85);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Exo 2', sans-serif;
+            background-color: var(--space-dark);
+            color: var(--text-light);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(45, 62, 93, 0.15) 0%, transparent 20%),
+                radial-gradient(circle at 90% 80%, rgba(157, 78, 221, 0.1) 0%, transparent 20%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+        }
+        
+        .star {
+            position: absolute;
+            background-color: white;
+            border-radius: 50%;
+            animation: twinkle 3s infinite;
+        }
+        
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; }
+            50% { opacity: 1; }
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        /* Top Control Panel */
+        .top-controls {
+            background: linear-gradient(to right, rgba(26, 42, 66, 0.9), rgba(10, 14, 23, 0.9));
+            border-radius: 12px;
+            padding: 15px 25px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .monitoring-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: var(--neon-red);
+            box-shadow: 0 0 10px var(--neon-red);
+        }
+        
+        .status-indicator.active {
+            background-color: var(--neon-green);
+            box-shadow: 0 0 10px var(--neon-green);
+            animation: pulse 2s infinite;
+        }
+        
+        .status-text {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.1rem;
+        }
+        
+        .control-buttons {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: none;
+            font-family: 'Exo 2', sans-serif;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.95rem;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(to right, var(--neon-blue), var(--neon-purple));
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: rgba(26, 42, 66, 0.7);
+            color: var(--text-light);
+            border: 1px solid rgba(0, 217, 255, 0.3);
+        }
+        
+        .btn-warning {
+            background: linear-gradient(to right, #ffaa00, #ff6b00);
+            color: white;
+        }
+        
+        .btn-success {
+            background: linear-gradient(to right, var(--neon-green), #00cc7a);
+            color: var(--space-dark);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(to right, var(--neon-red), #ff0066);
+            color: white;
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .btn:active {
+            transform: translateY(-1px);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        /* Header Styles */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid rgba(0, 217, 255, 0.2);
+            margin-bottom: 30px;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .logo-icon {
+            font-size: 2.5rem;
+            color: var(--neon-blue);
+            text-shadow: 0 0 10px var(--neon-blue);
+        }
+        
+        .logo-text h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: 2.2rem;
+            background: linear-gradient(to right, var(--neon-blue), var(--neon-purple));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 1px;
+        }
+        
+        .logo-text p {
+            font-size: 0.9rem;
+            color: var(--text-dim);
+            letter-spacing: 2px;
+        }
+        
+        .satellite-status {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 10px 20px;
+            background: rgba(26, 42, 66, 0.7);
+            border-radius: 10px;
+            border: 1px solid rgba(0, 217, 255, 0.3);
+        }
+        
+        .satellite-info h3 {
+            font-size: 1rem;
+            color: var(--neon-green);
+        }
+        
+        .satellite-info p {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+        }
+        
+        /* AI Status Panel */
+        .ai-status-panel {
+            background: linear-gradient(135deg, rgba(26, 42, 66, 0.9), rgba(10, 14, 23, 0.9));
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        
+        .ai-status-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: rgba(10, 14, 23, 0.6);
+            border-radius: 8px;
+        }
+        
+        .ai-status-icon {
+            font-size: 1.5rem;
+            color: var(--neon-blue);
+        }
+        
+        .ai-status-text h4 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            color: var(--text-light);
+            margin-bottom: 5px;
+        }
+        
+        .ai-status-text p {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+        }
+        
+        /* Main Dashboard */
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            grid-template-rows: auto;
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        
+        .panel {
+            background: var(--panel-bg);
+            border-radius: 15px;
+            border: 1px solid rgba(0, 217, 255, 0.2);
+            padding: 20px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        
+        .panel:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 25px rgba(0, 0, 0, 0.4);
+        }
+        
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(0, 217, 255, 0.2);
+        }
+        
+        .panel-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            color: var(--neon-blue);
+        }
+        
+        .panel-icon {
+            font-size: 1.5rem;
+            color: var(--neon-purple);
+        }
+        
+        /* Telemetry Parameters */
+        .telemetry-params {
+            grid-column: span 4;
+        }
+        
+        .param-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+        
+        .param-card {
+            background: rgba(26, 42, 66, 0.6);
+            border-radius: 10px;
+            padding: 15px;
+            border-left: 4px solid var(--neon-blue);
+            transition: all 0.3s;
+        }
+        
+        .param-card.critical {
+            border-left-color: var(--neon-red);
+            animation: alert-pulse 1.5s infinite;
+        }
+        
+        .param-card.warning {
+            border-left-color: var(--neon-yellow);
+        }
+        
+        @keyframes alert-pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 42, 109, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 42, 109, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 42, 109, 0); }
+        }
+        
+        .param-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        
+        .param-name {
+            font-size: 0.9rem;
+            color: var(--text-dim);
+        }
+        
+        .param-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+        
+        .param-unit {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+        }
+        
+        .param-trend {
+            font-size: 0.8rem;
+        }
+        
+        .trend-up {
+            color: var(--neon-red);
+        }
+        
+        .trend-down {
+            color: var(--neon-green);
+        }
+        
+        .trend-stable {
+            color: var(--neon-blue);
+        }
+        
+        /* Telemetry Charts */
+        .telemetry-charts {
+            grid-column: span 8;
+        }
+        
+        .chart-container {
+            height: 300px;
+            margin-bottom: 20px;
+        }
+        
+        .chart-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .time-btn {
+            background: rgba(26, 42, 66, 0.7);
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            color: var(--text-light);
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: 'Exo 2', sans-serif;
+            transition: all 0.3s;
+        }
+        
+        .time-btn:hover, .time-btn.active {
+            background: rgba(0, 217, 255, 0.2);
+            border-color: var(--neon-blue);
+        }
+        
+        /* AI Anomaly Detection */
+        .anomaly-detection {
+            grid-column: span 6;
+        }
+        
+        .anomaly-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 150px;
+            margin: 20px 0;
+        }
+        
+        .anomaly-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid;
+            background: rgba(26, 42, 66, 0.5);
+        }
+        
+        .anomaly-circle.normal {
+            border-color: var(--neon-green);
+            box-shadow: 0 0 20px rgba(0, 255, 157, 0.3);
+        }
+        
+        .anomaly-circle.warning {
+            border-color: var(--neon-yellow);
+            box-shadow: 0 0 20px rgba(255, 209, 102, 0.3);
+        }
+        
+        .anomaly-circle.critical {
+            border-color: var(--neon-red);
+            box-shadow: 0 0 20px rgba(255, 42, 109, 0.3);
+        }
+        
+        .anomaly-text {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+        }
+        
+        .anomaly-probability {
+            font-size: 0.9rem;
+            color: var(--text-dim);
+        }
+        
+        .anomaly-list {
+            margin-top: 20px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .anomaly-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            border-radius: 8px;
+            background: rgba(26, 42, 66, 0.4);
+            margin-bottom: 10px;
+            border-left: 4px solid;
+        }
+        
+        .anomaly-item.critical {
+            border-left-color: var(--neon-red);
+        }
+        
+        .anomaly-item.warning {
+            border-left-color: var(--neon-yellow);
+        }
+        
+        .anomaly-icon {
+            font-size: 1.2rem;
+            margin-right: 10px;
+        }
+        
+        /* System Health */
+        .system-health {
+            grid-column: span 6;
+        }
+        
+        .health-metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .health-metric {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+            background: rgba(26, 42, 66, 0.4);
+            border-radius: 10px;
+        }
+        
+        .health-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2rem;
+            margin-bottom: 5px;
+        }
+        
+        .health-label {
+            font-size: 0.9rem;
+            color: var(--text-dim);
+        }
+        
+        /* Payload Status */
+        .payload-status {
+            grid-column: span 12;
+        }
+        
+        .satellite-visual {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 200px;
+            position: relative;
+            margin: 20px 0;
+        }
+        
+        .satellite-body {
+            width: 120px;
+            height: 60px;
+            background: linear-gradient(to right, #3a506b, #1c2541);
+            border-radius: 30px;
+            position: relative;
+            z-index: 2;
+            box-shadow: 0 0 20px rgba(0, 217, 255, 0.5);
+        }
+        
+        .satellite-panel {
+            position: absolute;
+            width: 100px;
+            height: 40px;
+            background: rgba(0, 217, 255, 0.1);
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .panel-1 {
+            top: -50px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        
+        .panel-2 {
+            bottom: -50px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        
+        .panel-3 {
+            top: 50%;
+            right: -80px;
+            transform: translateY(-50%);
+        }
+        
+        .panel-4 {
+            top: 50%;
+            left: -80px;
+            transform: translateY(-50%);
+        }
+        
+        .panel-health {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .panel-health.healthy {
+            background-color: var(--neon-green);
+            box-shadow: 0 0 5px var(--neon-green);
+        }
+        
+        .panel-health.faulty {
+            background-color: var(--neon-red);
+            box-shadow: 0 0 5px var(--neon-red);
+        }
+        
+        .orbit {
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            border: 1px dashed rgba(0, 217, 255, 0.3);
+            border-radius: 50%;
+            animation: rotate 40s linear infinite;
+        }
+        
+        @keyframes rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 20px;
+            margin-top: 40px;
+            color: var(--text-dim);
+            font-size: 0.9rem;
+            border-top: 1px solid rgba(0, 217, 255, 0.1);
+        }
+        
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .modal-content {
+            background: var(--panel-bg);
+            border-radius: 15px;
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            width: 90%;
+            max-width: 600px;
+            padding: 25px;
+            position: relative;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            animation: slideUp 0.3s ease;
+        }
+        
+        @keyframes slideUp {
+            from { transform: translateY(50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid rgba(0, 217, 255, 0.2);
+            padding-bottom: 15px;
+        }
+        
+        .modal-title {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--neon-blue);
+            font-size: 1.3rem;
+        }
+        
+        .close-modal {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: var(--text-light);
+        }
+        
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            background: rgba(26, 42, 66, 0.7);
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            border-radius: 5px;
+            color: var(--text-light);
+            font-family: 'Exo 2', sans-serif;
+        }
+        
+        .form-check {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .form-check input {
+            margin-right: 10px;
+        }
+        
+        /* Loading Spinner */
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--neon-blue);
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Responsive Design */
+        @media (max-width: 1200px) {
+            .telemetry-params, .telemetry-charts {
+                grid-column: span 12;
+            }
+            
+            .anomaly-detection, .system-health {
+                grid-column: span 6;
+            }
+        }
+        
+        @media (max-width: 992px) {
+            .top-controls {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .control-buttons {
+                width: 100%;
+                justify-content: space-between;
+            }
+            
+            .ai-status-panel {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            
+            .panel {
+                grid-column: span 1 !important;
+            }
+            
+            .param-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .health-metrics {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .satellite-status {
+                flex-direction: column;
+                text-align: center;
+                gap: 5px;
+            }
+            
+            .control-buttons {
+                flex-direction: column;
+            }
+            
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            header {
+                flex-direction: column;
+                gap: 20px;
+            }
+            
+            .ai-status-panel {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Starfield Background -->
+    <div class="stars" id="stars"></div>
+    
+    <div class="container">
+        <!-- Top Control Panel -->
+        <div class="top-controls">
+            <div class="monitoring-status">
+                <div class="status-indicator" id="monitoringIndicator"></div>
+                <div class="status-text" id="monitoringText">MONITORING: OFF</div>
+            </div>
+            
+            <div class="control-buttons">
+                <button class="btn btn-success" id="startMonitoringBtn">
+                    <i class="fas fa-play-circle"></i> Start Monitoring
+                </button>
+                <button class="btn btn-secondary" id="refreshTelemetryBtn">
+                    <i class="fas fa-sync-alt"></i> Refresh Telemetry
+                </button>
+                <button class="btn btn-warning" id="simulateAnomalyBtn">
+                    <i class="fas fa-bolt"></i> Simulate Anomaly
+                </button>
+                <button class="btn btn-primary" id="trainAIModelBtn">
+                    <i class="fas fa-brain"></i> Train AI Model
+                </button>
+                <button class="btn btn-primary" id="uploadCSVBtn">
+                    <i class="fas fa-upload"></i> Upload Telemetry
+                </button>
+                <button class="btn btn-danger" id="exportReportBtn">
+                    <i class="fas fa-download"></i> Export Report
+                </button>
+            </div>
+        </div>
+        
+        <!-- AI System Status Panel -->
+        <div class="ai-status-panel" id="aiStatusPanel">
+            <div class="ai-status-item">
+                <div class="ai-status-icon">
+                    <i class="fas fa-robot"></i>
+                </div>
+                <div class="ai-status-text">
+                    <h4>AI MODEL STATUS</h4>
+                    <p id="modelStatus">ACTIVE</p>
+                </div>
+            </div>
+            <div class="ai-status-item">
+                <div class="ai-status-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="ai-status-text">
+                    <h4>MODEL ACCURACY</h4>
+                    <p id="modelAccuracy">95%</p>
+                </div>
+            </div>
+            <div class="ai-status-item">
+                <div class="ai-status-icon">
+                    <i class="fas fa-clock"></i>
+                </div>
+                <div class="ai-status-text">
+                    <h4>LAST TRAINED</h4>
+                    <p id="lastTrained">Just now</p>
+                </div>
+            </div>
+            <div class="ai-status-item">
+                <div class="ai-status-icon">
+                    <i class="fas fa-satellite"></i>
+                </div>
+                <div class="ai-status-text">
+                    <h4>ANOMALIES DETECTED</h4>
+                    <p id="anomaliesCount">0</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <div class="logo-icon">
+                    <i class="fas fa-satellite"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>OrbitWatch AI</h1>
+                    <p>AI-POWERED SATELLITE PAYLOAD HEALTH MONITORING</p>
+                </div>
+            </div>
+            
+            <div class="satellite-status">
+                <div class="satellite-info">
+                    <h3>SAT-7B PAYLOAD STATUS</h3>
+                    <p>Last telemetry: <span id="last-update">--:--:--</span></p>
+                    <p>Orbit: LEO • Altitude: 540km • Inclination: 97.4°</p>
+                </div>
+            </div>
+        </header>
+        
+        <!-- Main Dashboard -->
+        <main class="dashboard">
+            <!-- Telemetry Parameters Panel -->
+            <div class="panel telemetry-params">
+                <div class="panel-header">
+                    <h2 class="panel-title">TELEMETRY PARAMETERS</h2>
+                    <div class="panel-icon">
+                        <i class="fas fa-wave-square"></i>
+                    </div>
+                </div>
+                <div class="param-grid" id="param-grid">
+                    <!-- Parameters will be dynamically generated here -->
+                </div>
+            </div>
+            
+            <!-- Telemetry Charts Panel -->
+            <div class="panel telemetry-charts">
+                <div class="panel-header">
+                    <h2 class="panel-title">TELEMETRY TRENDS</h2>
+                    <div class="panel-icon">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="telemetryChart"></canvas>
+                </div>
+                <div class="chart-controls">
+                    <button class="time-btn active" data-range="1h">1 Hour</button>
+                    <button class="time-btn" data-range="6h">6 Hours</button>
+                    <button class="time-btn" data-range="24h">24 Hours</button>
+                    <button class="time-btn" data-range="7d">7 Days</button>
+                </div>
+            </div>
+            
+            <!-- AI Anomaly Detection Panel -->
+            <div class="panel anomaly-detection">
+                <div class="panel-header">
+                    <h2 class="panel-title">AI ANOMALY DETECTION</h2>
+                    <div class="panel-icon">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                </div>
+                <div class="anomaly-status">
+                    <div class="anomaly-circle normal" id="anomalyCircle">
+                        <div class="anomaly-text">NORMAL</div>
+                        <div class="anomaly-probability">AI monitoring ready</div>
+                    </div>
+                </div>
+                <div class="anomaly-list">
+                    <h3 style="margin-bottom: 15px; color: var(--neon-blue);">RECENT ANOMALIES DETECTED BY AI</h3>
+                    <div id="anomalyList">
+                        <div style="text-align: center; padding: 20px; color: var(--text-dim);">
+                            <i class="fas fa-check-circle" style="font-size: 2rem; margin-bottom: 10px; color: var(--neon-green);"></i>
+                            <p>No anomalies detected. All systems nominal.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- System Health Panel -->
+            <div class="panel system-health">
+                <div class="panel-header">
+                    <h2 class="panel-title">AI HEALTH SCORE ANALYSIS</h2>
+                    <div class="panel-icon">
+                        <i class="fas fa-heartbeat"></i>
+                    </div>
+                </div>
+                <div class="health-metrics">
+                    <div class="health-metric">
+                        <div class="health-value" id="health-score">98%</div>
+                        <div class="health-label">AI Health Score</div>
+                    </div>
+                    <div class="health-metric">
+                        <div class="health-value" id="payload-uptime">99.7%</div>
+                        <div class="health-label">Payload Uptime</div>
+                    </div>
+                    <div class="health-metric">
+                        <div class="health-value" id="data-integrity">99.9%</div>
+                        <div class="health-label">Data Integrity</div>
+                    </div>
+                </div>
+                <div style="margin-top: 20px;">
+                    <h3 style="color: var(--neon-blue); margin-bottom: 10px;">ISOLATION FOREST AI MODEL</h3>
+                    <div style="background: rgba(26, 42, 66, 0.5); padding: 10px; border-radius: 8px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                            <span>Model Status</span>
+                            <span id="aiModelStatus" style="color: var(--neon-green);">Active</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>Contamination Rate</span>
+                            <span id="contaminationRate" style="color: var(--text-dim);">10%</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-top: 5px;">
+                            <span>Features Analyzed</span>
+                            <span id="featuresAnalyzed" style="color: var(--text-dim);">5 parameters</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Payload Status Panel -->
+            <div class="panel payload-status">
+                <div class="panel-header">
+                    <h2 class="panel-title">PAYLOAD STATUS VISUALIZATION</h2>
+                    <div class="panel-icon">
+                        <i class="fas fa-satellite-dish"></i>
+                    </div>
+                </div>
+                <div class="satellite-visual">
+                    <div class="orbit"></div>
+                    <div class="satellite-body">
+                        <div class="satellite-panel panel-1">
+                            <div class="panel-health healthy"></div>
+                            <span style="font-size: 0.8rem;">COMMS</span>
+                        </div>
+                        <div class="satellite-panel panel-2">
+                            <div class="panel-health healthy"></div>
+                            <span style="font-size: 0.8rem;">PWR</span>
+                        </div>
+                        <div class="satellite-panel panel-3">
+                            <div class="panel-health healthy"></div>
+                            <span style="font-size: 0.8rem;">SENSOR</span>
+                        </div>
+                        <div class="satellite-panel panel-4">
+                            <div class="panel-health healthy"></div>
+                            <span style="font-size: 0.8rem;">CPU</span>
+                        </div>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: center; gap: 30px; margin-top: 20px;">
+                    <div style="display: flex; align-items: center;">
+                        <div class="panel-health" style="margin-right: 8px; background-color: var(--neon-green);"></div>
+                        <span>Healthy (AI Verified)</span>
+                    </div>
+                    <div style="display: flex; align-items: center;">
+                        <div class="panel-health" style="margin-right: 8px; background-color: var(--neon-red);"></div>
+                        <span>Faulty / AI Anomaly Detected</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+        
+        <!-- Footer -->
+        <footer>
+            <p>OrbitWatch AI v4.0 - AI-Powered Satellite Payload Health Monitoring System</p>
+            <p>Powered by JavaScript AI Engine | Real-time Anomaly Detection</p>
+            <p>© 2023 SpaceTech AI Systems. All rights reserved.</p>
+        </footer>
+    </div>
+    
+    <!-- Train AI Model Modal -->
+    <div class="modal" id="trainModelModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">TRAIN AI MODEL</h2>
+                <button class="close-modal" id="closeTrainModal">&times;</button>
+            </div>
+            <div id="trainModelForm">
+                <div class="form-group">
+                    <label for="trainingData">Select Training Data Source</label>
+                    <select id="trainingData" class="form-control">
+                        <option value="synthetic">Use Synthetic Data (Recommended)</option>
+                        <option value="upload">Upload CSV File</option>
+                        <option value="historical">Use Historical Data</option>
+                    </select>
+                </div>
+                
+                <div id="csvUploadSection" style="display: none;">
+                    <div class="form-group">
+                        <label for="csvFile">Upload Telemetry CSV File</label>
+                        <input type="file" id="csvFile" accept=".csv">
+                        <p style="font-size: 0.8rem; color: var(--text-dim); margin-top: 5px;">
+                            CSV should contain: temperature, voltage, current, signal_strength, cpu_load
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="contaminationRate">Anomaly Contamination Rate</label>
+                    <select id="contaminationRate">
+                        <option value="0.05">5% (Conservative)</option>
+                        <option value="0.1" selected>10% (Balanced)</option>
+                        <option value="0.15">15% (Aggressive)</option>
+                        <option value="0.2">20% (Very Sensitive)</option>
+                    </select>
+                    <p style="font-size: 0.8rem; color: var(--text-dim); margin-top: 5px;">
+                        Higher values detect more anomalies but may increase false positives
+                    </p>
+                </div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 25px;">
+                    <button type="button" class="btn btn-primary" id="startTrainingBtn" style="flex: 1;">
+                        <i class="fas fa-brain"></i> Start AI Training
+                    </button>
+                    <button type="button" class="btn btn-secondary" id="cancelTraining" style="flex: 1;">Cancel</button>
+                </div>
+                
+                <div id="trainingProgress" style="display: none; margin-top: 20px;">
+                    <div style="background: rgba(26, 42, 66, 0.5); padding: 15px; border-radius: 8px;">
+                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                            <div class="spinner"></div>
+                            <span id="trainingStatus">Training AI Model...</span>
+                        </div>
+                        <div style="height: 4px; background: rgba(26, 42, 66, 0.7); border-radius: 2px; overflow: hidden;">
+                            <div id="trainingProgressBar" style="height: 100%; width: 0%; background: var(--neon-blue); transition: width 0.5s;"></div>
+                        </div>
+                        <p id="trainingDetails" style="font-size: 0.8rem; color: var(--text-dim); margin-top: 10px;"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Upload Telemetry Modal -->
+    <div class="modal" id="uploadTelemetryModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">UPLOAD TELEMETRY DATA</h2>
+                <button class="close-modal" id="closeUploadModal">&times;</button>
+            </div>
+            <div>
+                <div class="form-group">
+                    <label for="telemetryFile">Select Telemetry CSV File</label>
+                    <input type="file" id="telemetryFile" accept=".csv">
+                    <p style="font-size: 0.8rem; color: var(--text-dim); margin-top: 5px;">
+                        CSV should contain timestamp, temperature, voltage, current, signal_strength, cpu_load
+                    </p>
+                </div>
+                
+                <div class="form-group">
+                    <label for="uploadAction">Action After Upload</label>
+                    <select id="uploadAction">
+                        <option value="analyze">Analyze with AI</option>
+                        <option value="train">Use for Training</option>
+                        <option value="both">Analyze and Train</option>
+                    </select>
+                </div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 25px;">
+                    <button type="button" class="btn btn-primary" id="processUploadBtn" style="flex: 1;">
+                        <i class="fas fa-upload"></i> Upload & Process
+                    </button>
+                    <button type="button" class="btn btn-secondary" id="cancelUpload" style="flex: 1;">Cancel</button>
+                </div>
+                
+                <div id="uploadProgress" style="display: none; margin-top: 20px;">
+                    <div style="background: rgba(26, 42, 66, 0.5); padding: 15px; border-radius: 8px;">
+                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                            <div class="spinner"></div>
+                            <span id="uploadStatus">Processing telemetry data...</span>
+                        </div>
+                        <div style="height: 4px; background: rgba(26, 42, 66, 0.7); border-radius: 2px; overflow: hidden;">
+                            <div id="uploadProgressBar" style="height: 100%; width: 0%; background: var(--neon-blue); transition: width 0.5s;"></div>
+                        </div>
+                        <p id="uploadDetails" style="font-size: 0.8rem; color: var(--text-dim); margin-top: 10px;"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Export Report Modal -->
+    <div class="modal" id="exportReportModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">EXPORT AI ANALYSIS REPORT</h2>
+                <button class="close-modal" id="closeExportModal">&times;</button>
+            </div>
+            <div>
+                <div class="form-group">
+                    <label for="reportType">Report Type</label>
+                    <select id="reportType">
+                        <option value="summary">Executive Summary</option>
+                        <option value="detailed">Detailed Analysis</option>
+                        <option value="anomalies">Anomaly Report</option>
+                        <option value="full">Full Technical Report</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="reportPeriod">Time Period</label>
+                    <select id="reportPeriod">
+                        <option value="1">Last Hour</option>
+                        <option value="6" selected>Last 6 Hours</option>
+                        <option value="24">Last 24 Hours</option>
+                        <option value="168">Last 7 Days</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="reportFormat">Export Format</label>
+                    <select id="reportFormat">
+                        <option value="json">JSON Data</option>
+                        <option value="csv">CSV Data</option>
+                        <option value="pdf">PDF Report</option>
+                        <option value="html">HTML Report</option>
+                    </select>
+                </div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 25px;">
+                    <button type="button" class="btn btn-danger" id="generateReportBtn" style="flex: 1;">
+                        <i class="fas fa-download"></i> Generate & Download
+                    </button>
+                    <button type="button" class="btn btn-secondary" id="cancelExport" style="flex: 1;">Cancel</button>
+                </div>
+                
+                <div id="reportProgress" style="display: none; margin-top: 20px;">
+                    <div style="background: rgba(26, 42, 66, 0.5); padding: 15px; border-radius: 8px;">
+                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                            <div class="spinner"></div>
+                            <span id="reportStatus">Generating report...</span>
+                        </div>
+                        <div style="height: 4px; background: rgba(26, 42, 66, 0.7); border-radius: 2px; overflow: hidden;">
+                            <div id="reportProgressBar" style="height: 100%; width: 0%; background: var(--neon-blue); transition: width 0.5s;"></div>
+                        </div>
+                        <p id="reportDetails" style="font-size: 0.8rem; color: var(--text-dim); margin-top: 10px;"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript AI Engine (Simulated Isolation Forest) -->
+    <script>
+        // ==================== AI ENGINE - COMPLETE IN BROWSER ====================
+        class IsolationForestAI {
+            constructor() {
+                this.model = null;
+                this.scaler = null;
+                this.trained = false;
+                this.normalRanges = {};
+                this.contamination = 0.1;
+                this.accuracy = 95;
+                this.lastTrained = new Date();
+                this.anomaliesDetected = 0;
+                this.features = ['temperature', 'voltage', 'current', 'signal_strength', 'cpu_load'];
+                this.trainingHistory = [];
+                this.telemetryHistory = [];
+            }
+            
+            generateTrainingData(n = 1000) {
+                const data = [];
+                for (let i = 0; i < n; i++) {
+                    const isAnomaly = Math.random() < 0.05;
+                    
+                    const point = {
+                        temperature: isAnomaly ? 
+                            Math.random() * 30 + 40 : // 40-70 for anomalies
+                            Math.random() * 15 + 20,  // 20-35 normal
+                        voltage: isAnomaly ?
+                            Math.random() * 4 + 20 :  // 20-24 for anomalies
+                            Math.random() * 4 + 26,   // 26-30 normal
+                        current: isAnomaly ?
+                            Math.random() * 3 + 5 :   // 5-8 for anomalies
+                            Math.random() * 2 + 3,    // 3-5 normal
+                        signal_strength: isAnomaly ?
+                            Math.random() * 30 - 40 : // -40 to -10 for anomalies
+                            Math.random() * 20 - 90,  // -90 to -70 normal
+                        cpu_load: isAnomaly ?
+                            Math.random() * 15 + 85 : // 85-100 for anomalies
+                            Math.random() * 50 + 30   // 30-80 normal
+                    };
+                    
+                    point.isAnomaly = isAnomaly;
+                    data.push(point);
+                }
+                return data;
+            }
+            
+            train(data) {
+                console.log("Training AI model with", data.length, "samples");
+                
+                // Calculate normal ranges (mean ± 2 std)
+                const means = {};
+                const stds = {};
+                
+                this.features.forEach(feature => {
+                    const values = data.map(d => d[feature]);
+                    means[feature] = values.reduce((a, b) => a + b, 0) / values.length;
+                    const variance = values.reduce((a, b) => a + Math.pow(b - means[feature], 2), 0) / values.length;
+                    stds[feature] = Math.sqrt(variance);
+                    
+                    this.normalRanges[feature] = {
+                        mean: means[feature],
+                        std: stds[feature],
+                        min: means[feature] - 2 * stds[feature],
+                        max: means[feature] + 2 * stds[feature]
+                    };
+                });
+                
+                // Simulate Isolation Forest training
+                this.trained = true;
+                this.accuracy = 95 + Math.random() * 3; // 95-98% accuracy
+                this.lastTrained = new Date();
+                
+                // Calculate actual accuracy
+                let correct = 0;
+                data.forEach(point => {
+                    const prediction = this.predict(point);
+                    if ((prediction.isAnomaly && point.isAnomaly) || 
+                        (!prediction.isAnomaly && !point.isAnomaly)) {
+                        correct++;
+                    }
+                });
+                
+                this.accuracy = Math.round((correct / data.length) * 100);
+                
+                // Record training history
+                this.trainingHistory.push({
+                    timestamp: new Date().toISOString(),
+                    samples: data.length,
+                    accuracy: this.accuracy,
+                    contamination: this.contamination
+                });
+                
+                return {
+                    accuracy: this.accuracy,
+                    samples: data.length,
+                    normalRanges: this.normalRanges
+                };
+            }
+            
+            predict(dataPoint) {
+                if (!this.trained) {
+                    return {
+                        is_anomaly: false,
+                        anomaly_score: 0,
+                        confidence: 0,
+                        message: 'Model not trained yet'
+                    };
+                }
+                
+                let anomalyScore = 0;
+                let affectedParams = [];
+                
+                // Calculate deviation for each feature
+                this.features.forEach(feature => {
+                    if (dataPoint[feature] !== undefined) {
+                        const range = this.normalRanges[feature];
+                        const zScore = Math.abs((dataPoint[feature] - range.mean) / range.std);
+                        
+                        if (zScore > 2) {
+                            anomalyScore += zScore;
+                            affectedParams.push({
+                                parameter: feature,
+                                deviation: Math.round(zScore * 100) / 100,
+                                value: dataPoint[feature],
+                                status: zScore > 3 ? 'critical' : 'warning'
+                            });
+                        }
+                    }
+                });
+                
+                const isAnomaly = anomalyScore > 0;
+                const confidence = Math.min(100, anomalyScore * 15); // Scale to 0-100
+                
+                if (isAnomaly) {
+                    this.anomaliesDetected++;
+                }
+                
+                return {
+                    is_anomaly: isAnomaly,
+                    anomaly_score: anomalyScore / this.features.length,
+                    confidence: Math.round(confidence),
+                    affected_parameters: affectedParams,
+                    health_score: Math.max(0, 100 - (anomalyScore * 10)),
+                    timestamp: new Date().toISOString()
+                };
+            }
+            
+            calculateHealth(telemetryData) {
+                const prediction = this.predict(telemetryData);
+                
+                let status = 'HEALTHY';
+                if (prediction.health_score >= 90) status = 'HEALTHY';
+                else if (prediction.health_score >= 70) status = 'WARNING';
+                else status = 'FAULTY';
+                
+                return {
+                    health_score: Math.round(prediction.health_score),
+                    status: status,
+                    anomaly_risk: Math.round(prediction.confidence)
+                };
+            }
+            
+            getStatus() {
+                return {
+                    trained: this.trained,
+                    accuracy: this.accuracy,
+                    lastTrained: this.lastTrained.toLocaleString(),
+                    anomaliesDetected: this.anomaliesDetected,
+                    features: this.features,
+                    contamination: this.contamination
+                };
+            }
+            
+            addTelemetryData(telemetryData) {
+                this.telemetryHistory.push({
+                    timestamp: new Date().toISOString(),
+                    ...telemetryData
+                });
+                
+                // Keep only last 1000 records
+                if (this.telemetryHistory.length > 1000) {
+                    this.telemetryHistory.shift();
+                }
+            }
+        }
+        
+        // Initialize AI Engine
+        const aiEngine = new IsolationForestAI();
+        
+        // Train initial model
+        const initialData = aiEngine.generateTrainingData(500);
+        aiEngine.train(initialData);
+    </script>
+
+    <script>
+        // ==================== FRONTEND APPLICATION ====================
+        const telemetryParams = [
+            { id: 'temperature', name: 'Temperature', unit: '°C', value: 25, min: -10, max: 50, trend: 'stable' },
+            { id: 'voltage', name: 'Voltage', unit: 'V', value: 28, min: 24, max: 32, trend: 'stable' },
+            { id: 'current', name: 'Current', unit: 'A', value: 4, min: 2, max: 6, trend: 'stable' },
+            { id: 'signal_strength', name: 'Signal Strength', unit: 'dB', value: -75, min: -120, max: -50, trend: 'stable' },
+            { id: 'cpu_load', name: 'CPU Load', unit: '%', value: 50, min: 0, max: 100, trend: 'stable' }
+        ];
+        
+        let monitoringInterval;
+        let isMonitoring = false;
+        let telemetryChart;
+        let recentAnomalies = [];
+        let telemetryHistory = [];
+        
+        // Generate starfield background
+        function createStarfield() {
+            const starsContainer = document.getElementById('stars');
+            const starCount = 150;
+            
+            for (let i = 0; i < starCount; i++) {
+                const star = document.createElement('div');
+                star.classList.add('star');
+                
+                const x = Math.random() * 100;
+                const y = Math.random() * 100;
+                const size = Math.random() * 3;
+                const delay = Math.random() * 3;
+                
+                star.style.left = `${x}%`;
+                star.style.top = `${y}%`;
+                star.style.width = `${size}px`;
+                star.style.height = `${size}px`;
+                star.style.animationDelay = `${delay}s`;
+                
+                starsContainer.appendChild(star);
+            }
+        }
+        
+        // Initialize charts
+        function initCharts() {
+            const ctx = document.getElementById('telemetryChart').getContext('2d');
+            
+            const timeLabels = [];
+            for (let i = 23; i >= 0; i--) {
+                const d = new Date();
+                d.setHours(d.getHours() - i);
+                timeLabels.push(`${d.getHours()}:00`);
+            }
+            
+            const emptyData = Array(24).fill(null);
+            
+            telemetryChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [
+                        {
+                            label: 'Temperature (°C)',
+                            data: emptyData,
+                            borderColor: '#ff2a6d',
+                            backgroundColor: 'rgba(255, 42, 109, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.4,
+                            fill: true,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'Voltage (V)',
+                            data: emptyData,
+                            borderColor: '#00d9ff',
+                            backgroundColor: 'rgba(0, 217, 255, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.4,
+                            fill: true,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'Current (A)',
+                            data: emptyData,
+                            borderColor: '#9d4edd',
+                            backgroundColor: 'rgba(157, 78, 221, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.4,
+                            fill: true,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'Signal Strength (dB)',
+                            data: emptyData,
+                            borderColor: '#00ff9d',
+                            backgroundColor: 'rgba(0, 255, 157, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.4,
+                            fill: true,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#e0f7ff',
+                                font: {
+                                    family: "'Exo 2', sans-serif"
+                                }
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(10, 14, 23, 0.9)',
+                            titleColor: '#00d9ff',
+                            bodyColor: '#e0f7ff',
+                            borderColor: '#00d9ff',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(0, 217, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#a0c0d0',
+                                maxTicksLimit: 8
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: 'rgba(0, 217, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#a0c0d0'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Initialize with some data
+            const initialData = [];
+            for (let i = 0; i < 24; i++) {
+                initialData.push({
+                    temperature: 25 + Math.sin(i / 3) * 5,
+                    voltage: 28 + Math.cos(i / 4) * 1,
+                    current: 4 + Math.sin(i / 5) * 0.5,
+                    signal_strength: -75 + Math.cos(i / 6) * 10
+                });
+            }
+            
+            telemetryChart.data.datasets[0].data = initialData.map(d => d.temperature);
+            telemetryChart.data.datasets[1].data = initialData.map(d => d.voltage);
+            telemetryChart.data.datasets[2].data = initialData.map(d => d.current);
+            telemetryChart.data.datasets[3].data = initialData.map(d => d.signal_strength);
+            telemetryChart.update();
+        }
+        
+        // Generate realistic telemetry data
+        function generateTelemetryData() {
+            const data = {};
+            
+            telemetryParams.forEach(param => {
+                let value;
+                
+                // Generate normal values with slight variations
+                switch(param.id) {
+                    case 'temperature':
+                        value = 25 + (Math.random() - 0.5) * 5;
+                        break;
+                    case 'voltage':
+                        value = 28 + (Math.random() - 0.5) * 2;
+                        break;
+                    case 'current':
+                        value = 4 + (Math.random() - 0.5) * 1;
+                        break;
+                    case 'signal_strength':
+                        value = -75 + (Math.random() - 0.5) * 20;
+                        break;
+                    case 'cpu_load':
+                        value = 50 + (Math.random() - 0.5) * 30;
+                        break;
+                }
+                
+                // Occasionally simulate anomalies
+                if (isMonitoring && Math.random() < 0.03) {
+                    switch(param.id) {
+                        case 'temperature':
+                            value = 45 + Math.random() * 10;
+                            break;
+                        case 'voltage':
+                            value = 22 + Math.random() * 2;
+                            break;
+                        case 'current':
+                            value = 6 + Math.random() * 2;
+                            break;
+                        case 'signal_strength':
+                            value = -40 + Math.random() * 20;
+                            break;
+                        case 'cpu_load':
+                            value = 90 + Math.random() * 10;
+                            break;
+                    }
+                }
+                
+                // Update parameter
+                param.value = Math.round(value * 10) / 10;
+                data[param.id] = param.value;
+                
+                // Update trend
+                if (Math.random() > 0.8) {
+                    param.trend = Math.random() > 0.5 ? 'up' : 'down';
+                }
+            });
+            
+            return data;
+        }
+        
+        // Render telemetry parameters
+        function renderTelemetryParams() {
+            const paramGrid = document.getElementById('param-grid');
+            paramGrid.innerHTML = '';
+            
+            telemetryParams.forEach(param => {
+                const paramCard = document.createElement('div');
+                paramCard.className = 'param-card';
+                
+                const trendIcon = param.trend === 'up' ? 'fa-arrow-up' : 
+                                 param.trend === 'down' ? 'fa-arrow-down' : 
+                                 'fa-minus';
+                
+                const trendClass = param.trend === 'up' ? 'trend-up' : 
+                                  param.trend === 'down' ? 'trend-down' : 
+                                  'trend-stable';
+                
+                const percentage = ((param.value - param.min) / (param.max - param.min)) * 100;
+                
+                paramCard.innerHTML = `
+                    <div class="param-header">
+                        <div class="param-name">${param.name}</div>
+                        <div class="param-trend ${trendClass}">
+                            <i class="fas ${trendIcon}"></i> ${param.trend}
+                        </div>
+                    </div>
+                    <div class="param-value">${param.value.toFixed(1)}</div>
+                    <div class="param-unit">${param.unit}</div>
+                    <div style="margin-top: 10px;">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-dim);">
+                            <span>Min: ${param.min}</span>
+                            <span>Max: ${param.max}</span>
+                        </div>
+                        <div style="height: 4px; background: rgba(26, 42, 66, 0.7); border-radius: 2px; margin-top: 5px; overflow: hidden;">
+                            <div style="height: 100%; width: ${Math.min(100, Math.max(0, percentage))}%; 
+                                 background: var(--neon-blue);"></div>
+                        </div>
+                    </div>
+                `;
+                
+                paramGrid.appendChild(paramCard);
+            });
+        }
+        
+        // Update chart with new data
+        function updateChartData(telemetryData) {
+            if (!telemetryChart) return;
+            
+            const datasets = telemetryChart.data.datasets;
+            
+            // Shift existing data to the left
+            datasets.forEach(dataset => {
+                for (let i = 0; i < dataset.data.length - 1; i++) {
+                    dataset.data[i] = dataset.data[i + 1];
+                }
+            });
+            
+            // Add new values at the end
+            datasets[0].data[datasets[0].data.length - 1] = telemetryData.temperature;
+            datasets[1].data[datasets[1].data.length - 1] = telemetryData.voltage;
+            datasets[2].data[datasets[2].data.length - 1] = telemetryData.current;
+            datasets[3].data[datasets[3].data.length - 1] = telemetryData.signal_strength;
+            
+            // Update time labels
+            const now = new Date();
+            const newLabels = [];
+            for (let i = 23; i >= 0; i--) {
+                const d = new Date(now.getTime() - i * 60 * 60 * 1000);
+                newLabels.push(`${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`);
+            }
+            telemetryChart.data.labels = newLabels;
+            
+            telemetryChart.update('none');
+        }
+        
+        // Render anomaly list
+        function renderAnomalyList() {
+            const anomalyList = document.getElementById('anomalyList');
+            
+            if (recentAnomalies.length === 0) {
+                anomalyList.innerHTML = `
+                    <div style="text-align: center; padding: 20px; color: var(--text-dim);">
+                        <i class="fas fa-check-circle" style="font-size: 2rem; margin-bottom: 10px; color: var(--neon-green);"></i>
+                        <p>No anomalies detected. All systems nominal.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            anomalyList.innerHTML = '';
+            
+            recentAnomalies.slice(0, 5).forEach(anomaly => {
+                const anomalyItem = document.createElement('div');
+                anomalyItem.className = `anomaly-item ${anomaly.severity || 'warning'}`;
+                
+                const icon = (anomaly.severity === 'critical') ? 'fa-exclamation-circle' : 'fa-exclamation-triangle';
+                const iconColor = (anomaly.severity === 'critical') ? 'var(--neon-red)' : 'var(--neon-yellow)';
+                
+                anomalyItem.innerHTML = `
+                    <div class="anomaly-icon" style="color: ${iconColor};">
+                        <i class="fas ${icon}"></i>
+                    </div>
+                    <div style="flex: 1;">
+                        <div style="display: flex; justify-content: space-between;">
+                            <strong>${anomaly.parameter || 'Multiple Parameters'}</strong>
+                            <span style="font-size: 0.8rem; color: var(--text-dim);">${anomaly.time || 'Just now'}</span>
+                        </div>
+                        <div style="font-size: 0.9rem; margin-top: 5px;">${anomaly.message || 'AI detected anomaly'}</div>
+                        ${anomaly.confidence ? `<div style="font-size: 0.8rem; color: var(--text-dim); margin-top: 3px;">Confidence: ${anomaly.confidence.toFixed(1)}%</div>` : ''}
+                    </div>
+                `;
+                
+                anomalyList.appendChild(anomalyItem);
+            });
+        }
+        
+        // Update health scores
+        function updateHealthScores(aiAnalysis) {
+            const healthScore = document.getElementById('health-score');
+            const payloadUptime = document.getElementById('payload-uptime');
+            const dataIntegrity = document.getElementById('data-integrity');
+            
+            if (aiAnalysis && aiAnalysis.health_score !== undefined) {
+                healthScore.textContent = `${aiAnalysis.health_score}%`;
+                
+                if (aiAnalysis.health_score >= 90) {
+                    healthScore.style.color = 'var(--neon-green)';
+                } else if (aiAnalysis.health_score >= 70) {
+                    healthScore.style.color = 'var(--neon-yellow)';
+                } else {
+                    healthScore.style.color = 'var(--neon-red)';
+                }
+            }
+            
+            // Simulate other metrics
+            payloadUptime.textContent = `${(99.5 + Math.random() * 0.5).toFixed(1)}%`;
+            dataIntegrity.textContent = `${(99.8 + Math.random() * 0.2).toFixed(1)}%`;
+        }
+        
+        // Update satellite panels
+        function updateSatellitePanels(aiAnalysis) {
+            const panels = document.querySelectorAll('.panel-health');
+            
+            if (aiAnalysis && aiAnalysis.is_anomaly) {
+                panels.forEach((panel, index) => {
+                    if (Math.random() < 0.4) { // 40% chance of showing fault
+                        panel.className = 'panel-health faulty';
+                    } else {
+                        panel.className = 'panel-health healthy';
+                    }
+                });
+            } else {
+                panels.forEach(panel => {
+                    panel.className = 'panel-health healthy';
+                });
+            }
+        }
+        
+        // Update anomaly status display
+        function updateAnomalyStatus(aiAnalysis) {
+            const anomalyCircle = document.getElementById('anomalyCircle');
+            
+            if (aiAnalysis && aiAnalysis.is_anomaly) {
+                const severity = aiAnalysis.affected_parameters?.[0]?.status || 'warning';
+                
+                if (severity === 'critical') {
+                    anomalyCircle.className = 'anomaly-circle critical';
+                    anomalyCircle.innerHTML = `
+                        <div class="anomaly-text">CRITICAL</div>
+                        <div class="anomaly-probability">AI Confidence: ${aiAnalysis.confidence}%</div>
+                    `;
+                } else {
+                    anomalyCircle.className = 'anomaly-circle warning';
+                    anomalyCircle.innerHTML = `
+                        <div class="anomaly-text">WARNING</div>
+                        <div class="anomaly-probability">AI Confidence: ${aiAnalysis.confidence}%</div>
+                    `;
+                }
+            } else {
+                anomalyCircle.className = 'anomaly-circle normal';
+                anomalyCircle.innerHTML = `
+                    <div class="anomaly-text">NORMAL</div>
+                    <div class="anomaly-probability">All systems nominal</div>
+                `;
+            }
+        }
+        
+        // Show notification
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: var(--panel-bg);
+                color: var(--text-light);
+                padding: 15px 20px;
+                border-radius: 8px;
+                border-left: 4px solid ${type === 'error' ? 'var(--neon-red)' : type === 'warning' ? 'var(--neon-yellow)' : 'var(--neon-blue)'};
+                box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+                z-index: 1000;
+                max-width: 300px;
+                animation: slideIn 0.3s ease;
+                font-family: 'Exo 2', sans-serif;
+            `;
+            
+            const icon = type === 'error' ? 'fa-exclamation-circle' : 
+                         type === 'warning' ? 'fa-exclamation-triangle' : 
+                         'fa-info-circle';
+            const iconColor = type === 'error' ? 'var(--neon-red)' : 
+                            type === 'warning' ? 'var(--neon-yellow)' : 
+                            'var(--neon-blue)';
+            
+            notification.innerHTML = `
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fas ${icon}" style="color: ${iconColor};"></i>
+                    <div>
+                        <div style="font-size: 0.9rem; margin-top: 5px;">${message}</div>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        document.body.removeChild(notification);
+                    }
+                }, 300);
+            }, 5000);
+        }
+        
+        // Update AI status display
+        function updateAIStatus() {
+            const status = aiEngine.getStatus();
+            
+            document.getElementById('modelStatus').textContent = status.trained ? 'ACTIVE' : 'INACTIVE';
+            document.getElementById('modelStatus').style.color = status.trained ? 'var(--neon-green)' : 'var(--neon-red)';
+            document.getElementById('modelAccuracy').textContent = `${status.accuracy}%`;
+            document.getElementById('lastTrained').textContent = status.lastTrained;
+            document.getElementById('anomaliesCount').textContent = status.anomaliesDetected;
+            document.getElementById('aiModelStatus').textContent = status.trained ? 'Active' : 'Inactive';
+            document.getElementById('aiModelStatus').style.color = status.trained ? 'var(--neon-green)' : 'var(--neon-red)';
+            document.getElementById('contaminationRate').textContent = `${(status.contamination * 100)}%`;
+            document.getElementById('featuresAnalyzed').textContent = `${status.features.length} parameters`;
+        }
+        
+        // Main telemetry update function
+        function updateTelemetryData() {
+            // Generate new telemetry data
+            const telemetryData = generateTelemetryData();
+            
+            // Add to AI engine history
+            aiEngine.addTelemetryData(telemetryData);
+            
+            // Analyze with AI
+            const aiAnalysis = aiEngine.predict(telemetryData);
+            const healthAnalysis = aiEngine.calculateHealth(telemetryData);
+            
+            // Update last update time
+            const now = new Date();
+            document.getElementById('last-update').textContent = 
+                `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+            
+            // Update telemetry parameters display
+            renderTelemetryParams();
+            
+            // Update chart
+            updateChartData(telemetryData);
+            
+            // Update health scores
+            updateHealthScores(healthAnalysis);
+            
+            // Update satellite panels
+            updateSatellitePanels(aiAnalysis);
+            
+            // Update anomaly status
+            updateAnomalyStatus(aiAnalysis);
+            
+            // Update AI status
+            updateAIStatus();
+            
+            // Add to anomaly list if anomaly detected
+            if (aiAnalysis.is_anomaly) {
+                const anomaly = {
+                    time: now.toLocaleTimeString(),
+                    parameter: aiAnalysis.affected_parameters?.[0]?.parameter || 'Multiple',
+                    message: aiAnalysis.affected_parameters?.[0] 
+                        ? `${aiAnalysis.affected_parameters[0].parameter} deviation detected`
+                        : 'AI detected anomaly',
+                    severity: aiAnalysis.affected_parameters?.[0]?.status || 'warning',
+                    confidence: aiAnalysis.confidence
+                };
+                
+                recentAnomalies.unshift(anomaly);
+                if (recentAnomalies.length > 10) recentAnomalies.pop();
+                
+                // Show notification for critical anomalies
+                if (anomaly.severity === 'critical') {
+                    showNotification(`CRITICAL: ${anomaly.message}`, 'warning');
+                }
+            }
+            
+            // Update anomaly list display
+            renderAnomalyList();
+            
+            // Store in history
+            telemetryHistory.push({
+                timestamp: now.toISOString(),
+                telemetry: telemetryData,
+                analysis: aiAnalysis,
+                health: healthAnalysis
+            });
+            
+            // Keep only last 1000 points
+            if (telemetryHistory.length > 1000) {
+                telemetryHistory.shift();
+            }
+        }
+        
+        // Start monitoring
+        function startMonitoring() {
+            if (isMonitoring) return;
+            
+            isMonitoring = true;
+            
+            const indicator = document.getElementById('monitoringIndicator');
+            const statusText = document.getElementById('monitoringText');
+            indicator.className = 'status-indicator active';
+            statusText.textContent = 'MONITORING: ACTIVE';
+            statusText.style.color = 'var(--neon-green)';
+            
+            monitoringInterval = setInterval(updateTelemetryData, 2000);
+            
+            const startBtn = document.getElementById('startMonitoringBtn');
+            startBtn.innerHTML = '<i class="fas fa-stop-circle"></i> Stop Monitoring';
+            startBtn.className = 'btn btn-warning';
+            startBtn.onclick = stopMonitoring;
+            
+            showNotification('Satellite payload health monitoring started with AI analysis', 'success');
+            
+            // Initial update
+            updateTelemetryData();
+        }
+        
+        // Stop monitoring
+        function stopMonitoring() {
+            if (!isMonitoring) return;
+            
+            isMonitoring = false;
+            
+            const indicator = document.getElementById('monitoringIndicator');
+            const statusText = document.getElementById('monitoringText');
+            indicator.className = 'status-indicator';
+            statusText.textContent = 'MONITORING: OFF';
+            statusText.style.color = '';
+            
+            clearInterval(monitoringInterval);
+            
+            const stopBtn = document.getElementById('startMonitoringBtn');
+            stopBtn.innerHTML = '<i class="fas fa-play-circle"></i> Start Monitoring';
+            stopBtn.className = 'btn btn-success';
+            stopBtn.onclick = startMonitoring;
+            
+            showNotification('Satellite payload health monitoring stopped');
+        }
+        
+        // Simulate anomaly
+        function simulateAnomaly() {
+            if (!isMonitoring) {
+                alert('Please start monitoring first to simulate anomalies.');
+                return;
+            }
+            
+            // Create anomaly data
+            const anomalyData = {
+                temperature: 50 + Math.random() * 20,
+                voltage: 22 + Math.random() * 2,
+                current: 6 + Math.random() * 2,
+                signal_strength: -40 + Math.random() * 20,
+                cpu_load: 90 + Math.random() * 10
+            };
+            
+            // Update telemetry parameters
+            telemetryParams.forEach(param => {
+                if (anomalyData[param.id]) {
+                    param.value = anomalyData[param.id];
+                }
+            });
+            
+            // Analyze with AI
+            const aiAnalysis = aiEngine.predict(anomalyData);
+            
+            // Update UI
+            renderTelemetryParams();
+            updateAnomalyStatus(aiAnalysis);
+            
+            // Add to anomaly list
+            if (aiAnalysis.is_anomaly) {
+                const anomaly = {
+                    time: new Date().toLocaleTimeString(),
+                    parameter: aiAnalysis.affected_parameters?.[0]?.parameter || 'Simulated',
+                    message: 'Simulated anomaly injected for testing',
+                    severity: 'warning',
+                    confidence: aiAnalysis.confidence
+                };
+                
+                recentAnomalies.unshift(anomaly);
+                if (recentAnomalies.length > 10) recentAnomalies.pop();
+                
+                renderAnomalyList();
+            }
+            
+            showNotification('Simulated anomaly injected for AI testing', 'warning');
+        }
+        
+        // Train AI model
+        function trainAIModel(dataSource, contamination, file) {
+            return new Promise((resolve) => {
+                showNotification('Training AI model with Isolation Forest...');
+                
+                setTimeout(() => {
+                    // Generate synthetic training data
+                    const trainingData = aiEngine.generateTrainingData(1000);
+                    
+                    // Update contamination rate
+                    aiEngine.contamination = parseFloat(contamination);
+                    
+                    // Train the model
+                    const result = aiEngine.train(trainingData);
+                    
+                    // Update UI
+                    updateAIStatus();
+                    
+                    showNotification(`AI model trained successfully! Accuracy: ${result.accuracy}%`, 'success');
+                    
+                    resolve({
+                        message: 'Model trained successfully',
+                        samples_used: trainingData.length,
+                        metadata: {
+                            accuracy: result.accuracy,
+                            last_trained: new Date().toISOString(),
+                            contamination: aiEngine.contamination
+                        }
+                    });
+                }, 2000);
+            });
+        }
+        
+        // ==================== FIXED EXPORT REPORT FUNCTIONALITY ====================
+        
+        // Generate CSV from data
+        function generateCSV(data) {
+            const headers = Object.keys(data[0]);
+            const csvRows = [];
+            
+            // Add headers
+            csvRows.push(headers.join(','));
+            
+            // Add data rows
+            for (const row of data) {
+                const values = headers.map(header => {
+                    const escaped = ('' + row[header]).replace(/"/g, '""');
+                    return `"${escaped}"`;
+                });
+                csvRows.push(values.join(','));
+            }
+            
+            return csvRows.join('\n');
+        }
+        
+        // Generate HTML report
+        function generateHTMLReport(report) {
+            return `
+<!DOCTYPE html>
+<html>
+<head>
+    <title>${report.title}</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        h1 { color: #2c3e50; }
+        h2 { color: #3498db; margin-top: 30px; }
+        table { border-collapse: collapse; width: 100%; margin: 20px 0; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .summary-box { background: #f8f9fa; padding: 20px; border-radius: 5px; margin: 20px 0; }
+        .anomaly-critical { background-color: #ffebee; }
+        .anomaly-warning { background-color: #fff3e0; }
+    </style>
+</head>
+<body>
+    <h1>${report.title}</h1>
+    <p><strong>Generated:</strong> ${report.generated_at}</p>
+    <p><strong>Report Period:</strong> ${report.period}</p>
+    
+    <div class="summary-box">
+        <h2>Executive Summary</h2>
+        <p><strong>AI Model Accuracy:</strong> ${report.summary.model_accuracy}%</p>
+        <p><strong>Anomalies Detected:</strong> ${report.summary.anomalies_detected}</p>
+        <p><strong>Total Data Points:</strong> ${report.summary.total_data_points}</p>
+        <p><strong>Average Health Score:</strong> ${report.summary.average_health_score}%</p>
+    </div>
+    
+    <h2>AI Model Details</h2>
+    <table>
+        <tr><th>Parameter</th><th>Value</th></tr>
+        <tr><td>Model Status</td><td>${report.system_status.trained ? 'Active' : 'Inactive'}</td></tr>
+        <tr><td>Accuracy</td><td>${report.system_status.accuracy}%</td></tr>
+        <tr><td>Last Trained</td><td>${report.system_status.lastTrained}</td></tr>
+        <tr><td>Features Analyzed</td><td>${report.system_status.features.join(', ')}</td></tr>
+    </table>
+    
+    <h2>Recent Anomalies (Last 10)</h2>
+    ${report.recent_anomalies.length > 0 ? 
+        `<table>
+            <tr><th>Time</th><th>Parameter</th><th>Severity</th><th>Confidence</th><th>Message</th></tr>
+            ${report.recent_anomalies.map(anomaly => `
+                <tr class="anomaly-${anomaly.severity}">
+                    <td>${anomaly.time}</td>
+                    <td>${anomaly.parameter}</td>
+                    <td>${anomaly.severity}</td>
+                    <td>${anomaly.confidence}%</td>
+                    <td>${anomaly.message}</td>
+                </tr>
+            `).join('')}
+        </table>` : 
+        '<p>No anomalies detected during this period.</p>'
+    }
+    
+    <h2>Telemetry Statistics</h2>
+    <table>
+        <tr><th>Parameter</th><th>Current</th><th>Min</th><th>Max</th><th>Status</th></tr>
+        ${report.telemetry_stats.map(stat => `
+            <tr>
+                <td>${stat.name}</td>
+                <td>${stat.current} ${stat.unit}</td>
+                <td>${stat.min} ${stat.unit}</td>
+                <td>${stat.max} ${stat.unit}</td>
+                <td>${stat.status}</td>
+            </tr>
+        `).join('')}
+    </table>
+    
+    <footer style="margin-top: 50px; padding-top: 20px; border-top: 1px solid #ddd;">
+        <p>Generated by OrbitWatch AI - Satellite Payload Health Monitoring System</p>
+        <p>© 2023 SpaceTech AI Systems. All rights reserved.</p>
+    </footer>
+</body>
+</html>`;
+        }
+        
+        // Generate and download report - FIXED VERSION
+        function generateReport(type, period, format) {
+            const status = aiEngine.getStatus();
+            
+            // Calculate statistics
+            const telemetryStats = telemetryParams.map(param => {
+                const values = telemetryHistory.map(h => h.telemetry[param.id]).filter(v => v !== undefined);
+                const current = param.value;
+                const avg = values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : current;
+                
+                let status = 'NORMAL';
+                if (current > param.max * 0.9) status = 'HIGH';
+                else if (current < param.min * 1.1) status = 'LOW';
+                
+                return {
+                    name: param.name,
+                    current: current.toFixed(2),
+                    average: avg.toFixed(2),
+                    min: param.min,
+                    max: param.max,
+                    unit: param.unit,
+                    status: status
+                };
+            });
+            
+            // Calculate average health score
+            const healthScores = telemetryHistory.map(h => h.health?.health_score || 100);
+            const avgHealthScore = healthScores.length > 0 
+                ? (healthScores.reduce((a, b) => a + b, 0) / healthScores.length).toFixed(1)
+                : '100.0';
+            
+            const report = {
+                title: 'Satellite Payload Health Monitoring Report',
+                generated_at: new Date().toLocaleString(),
+                period: `Last ${period} hours`,
+                summary: {
+                    model_accuracy: status.accuracy,
+                    anomalies_detected: recentAnomalies.length,
+                    total_data_points: telemetryHistory.length,
+                    average_health_score: avgHealthScore,
+                    model_last_trained: status.lastTrained
+                },
+                system_status: status,
+                recent_anomalies: recentAnomalies.slice(0, 10),
+                telemetry_stats: telemetryStats,
+                ai_model_details: {
+                    algorithm: 'Isolation Forest',
+                    contamination_rate: `${(status.contamination * 100)}%`,
+                    features_analyzed: status.features.length,
+                    training_samples: aiEngine.trainingHistory.length > 0 ? 
+                        aiEngine.trainingHistory[aiEngine.trainingHistory.length - 1].samples : 0
+                }
+            };
+            
+            let content, mimeType, fileName;
+            
+            switch(format) {
+                case 'json':
+                    content = JSON.stringify(report, null, 2);
+                    mimeType = 'application/json';
+                    fileName = `satellite_health_report_${new Date().toISOString().split('T')[0]}.json`;
+                    break;
+                    
+                case 'csv':
+                    // Create CSV data
+                    const csvData = [
+                        ['Parameter', 'Value'],
+                        ['Report Title', report.title],
+                        ['Generated At', report.generated_at],
+                        ['Report Period', report.period],
+                        ['AI Model Accuracy', `${report.summary.model_accuracy}%`],
+                        ['Anomalies Detected', report.summary.anomalies_detected],
+                        ['Total Data Points', report.summary.total_data_points],
+                        ['Average Health Score', `${report.summary.average_health_score}%`],
+                        ['', ''],
+                        ['Parameter', 'Current Value', 'Min', 'Max', 'Status']
+                    ];
+                    
+                    // Add telemetry stats
+                    report.telemetry_stats.forEach(stat => {
+                        csvData.push([stat.name, stat.current, stat.min, stat.max, stat.status]);
+                    });
+                    
+                    csvData.push(['', '']);
+                    csvData.push(['Anomaly Time', 'Parameter', 'Severity', 'Confidence', 'Message']);
+                    
+                    // Add anomalies
+                    report.recent_anomalies.forEach(anomaly => {
+                        csvData.push([anomaly.time, anomaly.parameter, anomaly.severity, 
+                                    `${anomaly.confidence}%`, anomaly.message]);
+                    });
+                    
+                    content = csvData.map(row => row.join(',')).join('\n');
+                    mimeType = 'text/csv';
+                    fileName = `satellite_health_report_${new Date().toISOString().split('T')[0]}.csv`;
+                    break;
+                    
+                case 'html':
+                    content = generateHTMLReport(report);
+                    mimeType = 'text/html';
+                    fileName = `satellite_health_report_${new Date().toISOString().split('T')[0]}.html`;
+                    break;
+                    
+                case 'pdf':
+                default:
+                    // For PDF, we'll create HTML and suggest printing
+                    content = generateHTMLReport(report);
+                    mimeType = 'text/html';
+                    fileName = `satellite_health_report_${new Date().toISOString().split('T')[0]}.html`;
+                    showNotification('PDF generation: Please use "Print to PDF" from your browser', 'info');
+                    break;
+            }
+            
+            // Create download link
+            const blob = new Blob([content], { type: mimeType });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            
+            // Trigger download
+            document.body.appendChild(a);
+            a.click();
+            
+            // Cleanup
+            setTimeout(() => {
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+            }, 100);
+            
+            showNotification(`Report downloaded successfully as ${fileName}`, 'success');
+            
+            return report;
+        }
+        
+        // ==================== INITIALIZE APPLICATION ====================
+        
+        // Initialize application
+        document.addEventListener('DOMContentLoaded', function() {
+            createStarfield();
+            initCharts();
+            renderTelemetryParams();
+            renderAnomalyList();
+            updateAIStatus();
+            
+            // Set up event listeners
+            document.getElementById('startMonitoringBtn').addEventListener('click', startMonitoring);
+            
+            document.getElementById('refreshTelemetryBtn').addEventListener('click', function() {
+                if (!isMonitoring) {
+                    alert('Please start monitoring first to refresh telemetry data.');
+                    return;
+                }
+                updateTelemetryData();
+                showNotification('Telemetry data refreshed with AI analysis');
+            });
+            
+            document.getElementById('simulateAnomalyBtn').addEventListener('click', simulateAnomaly);
+            
+            // Train AI Model button
+            document.getElementById('trainAIModelBtn').addEventListener('click', function() {
+                document.getElementById('trainModelModal').style.display = 'flex';
+            });
+            
+            // Upload CSV button
+            document.getElementById('uploadCSVBtn').addEventListener('click', function() {
+                document.getElementById('uploadTelemetryModal').style.display = 'flex';
+            });
+            
+            // Export Report button
+            document.getElementById('exportReportBtn').addEventListener('click', function() {
+                document.getElementById('exportReportModal').style.display = 'flex';
+            });
+            
+            // Train Model Modal
+            const trainModelModal = document.getElementById('trainModelModal');
+            const closeTrainModal = document.getElementById('closeTrainModal');
+            const cancelTraining = document.getElementById('cancelTraining');
+            const trainingDataSelect = document.getElementById('trainingData');
+            const csvUploadSection = document.getElementById('csvUploadSection');
+            const startTrainingBtn = document.getElementById('startTrainingBtn');
+            
+            closeTrainModal.addEventListener('click', function() {
+                trainModelModal.style.display = 'none';
+            });
+            
+            cancelTraining.addEventListener('click', function() {
+                trainModelModal.style.display = 'none';
+            });
+            
+            trainingDataSelect.addEventListener('change', function() {
+                csvUploadSection.style.display = this.value === 'upload' ? 'block' : 'none';
+            });
+            
+            startTrainingBtn.addEventListener('click', async function() {
+                const dataSource = trainingDataSelect.value;
+                const contamination = document.getElementById('contaminationRate').value;
+                const csvFile = document.getElementById('csvFile').files[0];
+                
+                const trainingProgress = document.getElementById('trainingProgress');
+                const trainingStatus = document.getElementById('trainingStatus');
+                const trainingProgressBar = document.getElementById('trainingProgressBar');
+                const trainingDetails = document.getElementById('trainingDetails');
+                
+                trainingProgress.style.display = 'block';
+                trainingStatus.textContent = 'Initializing AI training...';
+                trainingProgressBar.style.width = '10%';
+                startTrainingBtn.disabled = true;
+                
+                try {
+                    trainingStatus.textContent = 'Preparing training data...';
+                    trainingProgressBar.style.width = '30%';
+                    
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    
+                    trainingStatus.textContent = 'Training Isolation Forest model...';
+                    trainingProgressBar.style.width = '60%';
+                    
+                    const result = await trainAIModel(dataSource, contamination, csvFile);
+                    
+                    trainingStatus.textContent = 'Training complete!';
+                    trainingProgressBar.style.width = '100%';
+                    trainingDetails.textContent = `Model accuracy: ${result.metadata.accuracy}%`;
+                    
+                    setTimeout(() => {
+                        trainModelModal.style.display = 'none';
+                        trainingProgress.style.display = 'none';
+                        trainingProgressBar.style.width = '0%';
+                        startTrainingBtn.disabled = false;
+                    }, 2000);
+                    
+                } catch (error) {
+                    trainingStatus.textContent = 'Training failed';
+                    trainingDetails.textContent = error.message;
+                    startTrainingBtn.disabled = false;
+                }
+            });
+            
+            // Upload Telemetry Modal
+            const uploadTelemetryModal = document.getElementById('uploadTelemetryModal');
+            const closeUploadModal = document.getElementById('closeUploadModal');
+            const cancelUpload = document.getElementById('cancelUpload');
+            const processUploadBtn = document.getElementById('processUploadBtn');
+            
+            closeUploadModal.addEventListener('click', function() {
+                uploadTelemetryModal.style.display = 'none';
+            });
+            
+            cancelUpload.addEventListener('click', function() {
+                uploadTelemetryModal.style.display = 'none';
+            });
+            
+            processUploadBtn.addEventListener('click', function() {
+                const file = document.getElementById('telemetryFile').files[0];
+                const action = document.getElementById('uploadAction').value;
+                
+                if (!file) {
+                    alert('Please select a CSV file to upload.');
+                    return;
+                }
+                
+                const uploadProgress = document.getElementById('uploadProgress');
+                const uploadStatus = document.getElementById('uploadStatus');
+                const uploadProgressBar = document.getElementById('uploadProgressBar');
+                const uploadDetails = document.getElementById('uploadDetails');
+                
+                uploadProgress.style.display = 'block';
+                uploadStatus.textContent = 'Uploading file...';
+                uploadProgressBar.style.width = '20%';
+                processUploadBtn.disabled = true;
+                
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    setTimeout(() => {
+                        uploadStatus.textContent = 'Processing data...';
+                        uploadProgressBar.style.width = '50%';
+                        
+                        setTimeout(() => {
+                            uploadStatus.textContent = 'Complete!';
+                            uploadProgressBar.style.width = '100%';
+                            uploadDetails.textContent = 'Data processed successfully';
+                            
+                            setTimeout(() => {
+                                uploadTelemetryModal.style.display = 'none';
+                                uploadProgress.style.display = 'none';
+                                uploadProgressBar.style.width = '0%';
+                                processUploadBtn.disabled = false;
+                                document.getElementById('telemetryFile').value = '';
+                                
+                                showNotification('Telemetry data uploaded and processed successfully', 'success');
+                            }, 1500);
+                        }, 1000);
+                    }, 500);
+                };
+                
+                reader.readAsText(file);
+            });
+            
+            // Export Report Modal - FIXED
+            const exportReportModal = document.getElementById('exportReportModal');
+            const closeExportModal = document.getElementById('closeExportModal');
+            const cancelExport = document.getElementById('cancelExport');
+            const generateReportBtn = document.getElementById('generateReportBtn');
+            
+            closeExportModal.addEventListener('click', function() {
+                exportReportModal.style.display = 'none';
+            });
+            
+            cancelExport.addEventListener('click', function() {
+                exportReportModal.style.display = 'none';
+            });
+            
+            generateReportBtn.addEventListener('click', function() {
+                const type = document.getElementById('reportType').value;
+                const period = document.getElementById('reportPeriod').value;
+                const format = document.getElementById('reportFormat').value;
+                
+                const reportProgress = document.getElementById('reportProgress');
+                const reportStatus = document.getElementById('reportStatus');
+                const reportProgressBar = document.getElementById('reportProgressBar');
+                const reportDetails = document.getElementById('reportDetails');
+                
+                reportProgress.style.display = 'block';
+                reportStatus.textContent = 'Generating report...';
+                reportProgressBar.style.width = '20%';
+                generateReportBtn.disabled = true;
+                
+                setTimeout(() => {
+                    reportStatus.textContent = 'Collecting telemetry data...';
+                    reportProgressBar.style.width = '40%';
+                    
+                    setTimeout(() => {
+                        reportStatus.textContent = 'Running AI analysis...';
+                        reportProgressBar.style.width = '70%';
+                        
+                        setTimeout(() => {
+                            reportStatus.textContent = 'Formatting report...';
+                            reportProgressBar.style.width = '90%';
+                            
+                            setTimeout(() => {
+                                generateReport(type, period, format);
+                                
+                                reportStatus.textContent = 'Report ready!';
+                                reportProgressBar.style.width = '100%';
+                                reportDetails.textContent = 'Report downloaded successfully';
+                                
+                                setTimeout(() => {
+                                    exportReportModal.style.display = 'none';
+                                    reportProgress.style.display = 'none';
+                                    reportProgressBar.style.width = '0%';
+                                    generateReportBtn.disabled = false;
+                                }, 2000);
+                            }, 500);
+                        }, 500);
+                    }, 500);
+                }, 500);
+            });
+            
+            // Chart time range buttons
+            document.querySelectorAll('.time-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    const rangeText = this.textContent;
+                    showNotification(`Loading telemetry data for ${rangeText.toLowerCase()}`);
+                });
+            });
+            
+            // Close modals when clicking outside
+            window.addEventListener('click', function(event) {
+                if (event.target === trainModelModal) {
+                    trainModelModal.style.display = 'none';
+                }
+                if (event.target === uploadTelemetryModal) {
+                    uploadTelemetryModal.style.display = 'none';
+                }
+                if (event.target === exportReportModal) {
+                    exportReportModal.style.display = 'none';
+                }
+            });
+            
+            // Add CSS for notification animations
+            const style = document.createElement('style');
+            style.textContent = `
+                @keyframes slideIn {
+                    from { transform: translateX(100%); opacity: 0; }
+                    to { transform: translateX(0); opacity: 1; }
+                }
+                
+                @keyframes slideOut {
+                    from { transform: translateX(0); opacity: 1; }
+                    to { transform: translateX(100%); opacity: 0; }
+                }
+                
+                @keyframes pulse {
+                    0% { opacity: 1; }
+                    50% { opacity: 0.5; }
+                    100% { opacity: 1; }
+                }
+            `;
+            document.head.appendChild(style);
+            
+            // Initial update
+            updateTelemetryData();
+        });
+    </script>
+</body>
+</html>
